@@ -97,6 +97,7 @@ h1{font-size:clamp(20px,2.6vw,26px);line-height:1.1;margin:0;letter-spacing:-.02
 .tag{font:600 11px "JetBrains Mono",monospace;padding:2px 7px;border-radius:5px;white-space:nowrap}
 .k0{background:var(--t1);color:#d9f3f8}.k1{background:#7fd9ea;color:#04121a}.k2{background:#fff;color:#04121a}
 .chk{grid-column:2;grid-row:2/4;align-self:center;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:10px;width:48px;height:48px;cursor:pointer;font-size:20px}
+.pol{color:inherit;text-decoration:none;justify-self:start}.pol span{color:var(--t3);font-size:14px}.pol:hover b,.pol:focus-visible b{text-decoration:underline;text-decoration-color:var(--t3)}
 .po.done{opacity:.55}.po.done b{text-decoration:line-through}.po.done .chk{color:var(--ok);border-color:var(--ok)}
 .po.empty{display:flex;align-items:center;color:var(--mute);font-size:13px;border-style:dashed;background:transparent}
 @media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -171,7 +172,7 @@ function placeLine(){const nl=document.getElementById('nl');if(!nl)return;const 
 gin.addEventListener('click',e=>{const b=e.target.closest('.grp');if(!b)return;const gi=+b.dataset.g;pick=pick===gi?null:gi;render();document.getElementById('list').scrollIntoView({block:'nearest'});});
 function card(p){const s=D.svc[p.s],d=done[p.id];
   return `<div class="po ${d?'done':''}"><div class="top"><span class="tag k${p.k}">${KN[p.k]}</span><span class="mono">${hms(p.at)}</span></div>
-  <b>${esc(p.s)}</b><button type="button" class="chk" data-id="${p.id}" aria-label="Marcar ${esc(p.s)} como revisado">${d?'✓':'○'}</button>
+  <a class="pol" href="https://helios-web.connect.pr/service/${encodeURIComponent(p.s)}" target="_blank" rel="noopener" title="Abrir en Helios"><b>${esc(p.s)}</b> <span>↗</span></a><button type="button" class="chk" data-id="${p.id}" aria-label="Marcar ${esc(p.s)} como revisado">${d?'✓':'○'}</button>
   <div class="meta"><em>${esc(s.p)}</em><br>${esc(s.c)} · servicio <span class="mono">${hm(s.t)}</span> · ${esc(s.a)}<br>Helios 23:50: ${esc(s.e)}</div></div>`}
 function block(g,label){
   const fill=Array.from({length:Math.max(0,3-g.pos.length)},()=>`<div class="po empty">Turno libre</div>`).join('');
@@ -189,7 +190,7 @@ function renderList(){
   }).join('');
 }
 document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('.chk');if(!b)return;const id=b.dataset.id;if(done[id])delete done[id];else done[id]=Date.now();save();render();});
-document.getElementById('imm').innerHTML=D.imm.map(r=>`<tr><td class="mono" data-l="Servicio">${esc(r.s)}</td><td data-l="Estado">${esc(r.e)}</td><td data-l="Fecha">${esc(r.f)}</td><td data-l="Ciudad">${esc(r.c)}</td><td data-l="Proveedor">${esc(r.p)}</td><td data-l="Cuenta">${esc(r.a)}</td></tr>`).join('');
+document.getElementById('imm').innerHTML=D.imm.map(r=>`<tr><td class="mono" data-l="Servicio"><a class="pol" href="https://helios-web.connect.pr/service/${encodeURIComponent(r.s)}" target="_blank" rel="noopener">${esc(r.s)} ↗</a></td><td data-l="Estado">${esc(r.e)}</td><td data-l="Fecha">${esc(r.f)}</td><td data-l="Ciudad">${esc(r.c)}</td><td data-l="Proveedor">${esc(r.p)}</td><td data-l="Cuenta">${esc(r.a)}</td></tr>`).join('');
 function goNow(){const n=Math.max(0,Math.min(SPAN,nowMin()));const x=Math.max(0,n*PX-gs.clientWidth*0.3);try{gs.scrollTo({left:x,behavior:'smooth'})}catch(e){gs.scrollLeft=x}}
 document.getElementById('goNow').addEventListener('click',()=>{pick=null;render();goNow();});
 function tickClock(){const d=new Date(Date.now()-5*3600000);document.getElementById('clock').textContent=p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());}
