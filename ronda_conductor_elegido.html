@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ronda Conductor Elegido</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a night-shift console a monitor glances at every few minutes
+   IDEA the control-tower Gantt board: one lane per person, an orange "now" line sliding across
+   PICTURE the timeline on top, groups of up to 3 POs per 5 minutes; the chosen group opens below as cards
+   COLOUR fixed night palette: deep navy ground, teal groups, orange now line
+   TYPE JetBrains Mono for times and service numbers, Inter for words
+   LAYOUT header, Gantt full width, PO cards 3 per row beneath, open cases last; one column on phone */
+:root{color-scheme:dark;--bg:#0f1520;--panel:#151d2b;--line:#222c3d;--ink:#e6ebf2;--mute:#8693a8;--t1:#1d6676;--t2:#2590a8;--t3:#3fc4dc;--now:#ff6a3d;--ok:#3ccf8e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button{font-family:inherit}
+button:focus-visible{outline:2px solid var(--now);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line)}
+h1{font-size:clamp(20px,2.6vw,26px);line-height:1.1;margin:0;letter-spacing:-.02em;font-weight:700}
+.sub{color:var(--mute);font-size:13px;margin-top:3px}
+.clock{font-size:clamp(30px,4vw,40px);font-weight:600;color:var(--now);line-height:1;margin-left:auto;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--t2);border-color:var(--t2);color:#04121a}
+</style>
+<header>
+  <div>
+    <h1>Ronda de monitoreo · Conductor Elegido</h1>
+    <div class="sub">Noche 4–5 dic · grupos de 5 min, hasta 3 PO de 90 s · repartido por proveedor</div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="clock mono" id="clock">--:--</div>
+</header>
+
+<style>
+.gwrap{display:grid;grid-template-columns:132px minmax(0,1fr);border-bottom:1px solid var(--line)}
+.names>div{height:52px;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;justify-content:center}
+.names>div:first-child{height:32px}
+.names b{font-size:14px;line-height:1.2}.names span{color:var(--mute);font-size:11px;line-height:1.3}
+.gscroll{overflow-x:auto;scrollbar-color:var(--line) transparent}
+.gin{position:relative}
+.axis{height:32px;position:relative;border-bottom:1px solid var(--line)}
+.axis span{position:absolute;top:8px;font:12px "JetBrains Mono",monospace;color:var(--mute);transform:translateX(-50%)}
+.axis span.h{color:var(--ink);font-weight:600}
+.lane{height:52px;position:relative;border-bottom:1px solid var(--line)}
+.lane.dim{opacity:.35}
+.grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.grid.h{background:#2e3a52}
+.off{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 8px,#ffffff08 8px 16px)}
+.grp{position:absolute;top:9px;height:34px;border:0;border-radius:8px;background:var(--t2);color:#04121a;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;font:600 12px "JetBrains Mono",monospace;box-shadow:0 2px 10px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden}
+.grp i{width:7px;height:7px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px #04121a55}
+.grp.past{opacity:.4}.grp.done{background:#24543f;color:#bff5dc}
+.grp.cur{box-shadow:0 0 0 2px var(--now),0 2px 10px rgba(0,0,0,.35)}
+.grp.sel{box-shadow:0 0 0 2px #fff,0 2px 10px rgba(0,0,0,.35)}
+.nl{position:absolute;top:0;bottom:0;width:2px;background:var(--now);pointer-events:none;z-index:3}
+.nl::before{content:"";position:absolute;top:0;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--now)}
+.gbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px max(3vw,16px);font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
+.gbar button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:13px}
+.gbar .r{margin-left:auto;display:flex;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+.d0{background:var(--t1)}.d1{background:#7fd9ea}.d2{background:#fff}
+@media(max-width:600px){.gwrap{grid-template-columns:84px minmax(0,1fr)}.names span{display:none}}
+</style>
+<div class="gwrap">
+  <div class="names" id="names"></div>
+  <div class="gscroll" id="gs"><div class="gin" id="gin"></div></div>
+</div>
+<div class="gbar">
+  <span><i class="dot d0"></i>1 h antes</span>
+  <span><i class="dot d1"></i>30 min antes</span>
+  <span><i class="dot d2"></i>a la hora de llegada</span>
+  <span>Toca un grupo para ver sus PO</span>
+  <span class="r"><button type="button" id="goNow">Volver a ahora</button></span>
+</div>
+
+<style>
+.list{padding:16px max(3vw,16px) 8px}
+.blockhd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px}
+.blockhd h2{font-size:18px;margin:0;letter-spacing:-.01em}
+.blockhd span{color:var(--mute);font-size:13px}
+.blockhd .late{color:var(--now)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.po{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.po .top{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
+.po b{font:600 22px "JetBrains Mono",monospace;letter-spacing:-.01em;line-height:1.2}
+.po .meta{grid-column:1;font-size:12.5px;color:var(--mute);line-height:1.4}
+.po .meta em{font-style:normal;color:var(--ink)}
+.tag{font:600 11px "JetBrains Mono",monospace;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.k0{background:var(--t1);color:#d9f3f8}.k1{background:#7fd9ea;color:#04121a}.k2{background:#fff;color:#04121a}
+.chk{grid-column:2;grid-row:2/4;align-self:center;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:10px;width:48px;height:48px;cursor:pointer;font-size:20px}
+.po.done{opacity:.55}.po.done b{text-decoration:line-through}.po.done .chk{color:var(--ok);border-color:var(--ok)}
+.po.empty{display:flex;align-items:center;color:var(--mute);font-size:13px;border-style:dashed;background:transparent}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="list" id="list" aria-live="polite"></section>
+
+<style>
+.open{padding:8px max(3vw,16px) 24px}
+.open summary{cursor:pointer;font-size:16px;font-weight:600;padding:8px 0}
+.open p{color:var(--mute);font-size:13px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td.mono{white-space:nowrap;font-weight:600}
+footer{color:var(--mute);font-size:12px;padding:0 max(3vw,16px) 24px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}}
+</style>
+<details class="open" open>
+  <summary>Servicios sin hora programada (3)</summary>
+  <p>No tienen fecha en Helios, así que no entran en los grupos: gestionarlos aparte.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Estado en Helios</th><th>Fecha</th><th>Ciudad</th><th>Proveedor</th><th>Cuenta</th></tr></thead><tbody id="imm"></tbody></table></div>
+</details>
+<footer>Datos de Helios actualizados el 4 dic a las 23:50: 50 servicios programados desde las 23:30, 149 checks. Los servicios que entren después no aparecen: van al TC dueño de su proveedor. Las marcas de revisado quedan solo en este navegador.</footer>
+
+<script>
+{
+const D={"groups":[[1,30,[["5786033",1],["5786081",0],["5786133",0]]],[1,35,[["5786153",0],["5785691",0]]],[1,60,[["5786033",2],["5786081",1],["5786133",1]]],[1,65,[["5786153",1],["5785691",1]]],[1,90,[["5786081",2],["5786133",2],["5786153",2]]],[1,95,[["5785691",2],["5784241",0],["5784998",0]]],[1,100,[["5785595",0],["5785632",0],["5786154",0]]],[1,105,[["5786319",0]]],[1,120,[["5784241",1],["5784998",1],["5785595",1]]],[1,125,[["5785632",1],["5786154",1],["5786319",1]]],[1,130,[["5786233",0]]],[1,150,[["5784241",2],["5784998",2],["5785595",2]]],[1,155,[["5785632",2],["5786154",2],["5786319",2]]],[1,160,[["5786233",1],["5785985",0],["5786098",0]]],[1,165,[["5786227",0]]],[1,180,[["5786233",2],["5785985",1],["5786098",1]]],[1,185,[["5786227",1]]],[1,210,[["5785985",2],["5786098",2],["5786227",2]]],[2,30,[["5785693",0]]],[2,60,[["5785775",0],["5786231",0],["5785693",1]]],[2,90,[["5785693",2],["5785775",1],["5786231",1]]],[2,95,[["5784521",0],["5785530",0]]],[2,120,[["5785775",2],["5786231",2],["5784521",1]]],[2,125,[["5785344",0],["5785530",1],["5786366",0]]],[2,130,[["5784065",0],["5786390",0]]],[2,150,[["5784521",2],["5785530",2],["5785344",1]]],[2,155,[["5786366",1],["5784065",1],["5786390",1]]],[2,160,[["5786170",0],["5786252",0]]],[2,180,[["5785344",2],["5786366",2],["5784065",2]]],[2,185,[["5786390",2],["5786170",1],["5786252",1]]],[2,190,[["5784993",0],["5785723",0],["5786552",0]]],[2,210,[["5786170",2],["5786252",2],["5784993",1]]],[2,215,[["5785592",0],["5785723",1],["5786552",1]]],[2,220,[["5785891",0],["5786347",0],["5786459",0]]],[2,225,[["5786570",0]]],[2,240,[["5784993",2],["5785723",2],["5786552",2]]],[2,245,[["5785592",1],["5785891",1],["5786347",1]]],[2,250,[["5786459",1],["5786480",0],["5786570",1]]],[2,270,[["5785592",2],["5785891",2],["5786347",2]]],[2,275,[["5786459",2],["5786570",2],["5786480",1]]],[2,280,[["5783756",0]]],[2,300,[["5786480",2],["5783756",1]]],[2,330,[["5783756",2]]],[3,90,[["5786083",0]]],[3,120,[["5786083",1],["5784849",0]]],[3,150,[["5786083",2],["5786248",0],["5784849",1]]],[3,155,[["5785841",0],["5786427",0]]],[3,180,[["5784849",2],["5786248",1],["5785841",1]]],[3,185,[["5786534",0],["5784847",0],["5786427",1]]],[3,190,[["5786087",0],["5786526",0],["5786506",0]]],[3,200,[["5786558",0]]],[3,210,[["5786248",2],["5785841",2],["5786427",2]]],[3,215,[["5786534",1],["5784847",1],["5786087",1]]],[3,220,[["5786526",1],["5786478",0],["5786506",1]]],[3,230,[["5786558",1]]],[3,240,[["5786534",2],["5784847",2],["5786087",2]]],[3,245,[["5786526",2],["5786506",2],["5786478",1]]],[3,250,[["5786264",0],["5786487",0]]],[3,260,[["5786558",2]]],[3,270,[["5786478",2],["5786264",1],["5786487",1]]],[3,300,[["5786264",2],["5786487",2]]]],"svc":{"5783756":{"t":330,"c":"CAJICÁ","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Zurich","e":"Accepted · On time"},"5784065":{"t":180,"c":"MEDELLÍN","p":"OPTIMA","a":"Zurich","e":"Accepted · On time"},"5784241":{"t":150,"c":"MEDELLÍN","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5784521":{"t":150,"c":"EL ROSAL","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Zurich","e":"Accepted · On time"},"5784847":{"t":240,"c":"RIONEGRO","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"Accepted · On time"},"5784849":{"t":180,"c":"BOGOTÁ, D.C.","p":"A&J CONSULTING SAS","a":"Zurich","e":"Accepted · On time"},"5784993":{"t":240,"c":"BARRANQUILLA","p":"KG ASISTE S.A.S","a":"Zurich","e":"Accepted · On time"},"5784998":{"t":150,"c":"ENVIGADO","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Qualitas Colombia","e":"On Route · Delayed 10+"},"5785344":{"t":180,"c":"BOGOTÁ, D.C.","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Zurich","e":"On Route · Delayed 10+"},"5785530":{"t":150,"c":"CIRCASIA","p":"INVERSIONES GT7","a":"Qualitas Colombia","e":"On Route · Delayed 10+"},"5785592":{"t":270,"c":"BOGOTÁ, D.C.","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Qualitas Colombia","e":"Accepted · On time"},"5785595":{"t":150,"c":"MEDELLÍN","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5785632":{"t":150,"c":"MEDELLÍN","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · On time"},"5785691":{"t":90,"c":"CHÍA","p":"MULTISTRADA SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5785693":{"t":90,"c":"YUMBO","p":"KG ASISTE S.A.S","a":"Zurich","e":"On Route · Delayed 10+"},"5785723":{"t":240,"c":"CALI","p":"KG ASISTE S.A.S","a":"Zurich","e":"Accepted · On time"},"5785775":{"t":120,"c":"SUBACHOQUE","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Zurich","e":"On Route · Delayed 10+"},"5785841":{"t":210,"c":"MEDELLÍN","p":"ASISTENCIA M&T. CONDUCTOR ELEGIDO MR DRIVE SAS","a":"Qualitas Colombia","e":"Accepted · On time"},"5785891":{"t":270,"c":"CHÍA","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Qualitas Colombia","e":"Accepted · On time"},"5785985":{"t":210,"c":"SABANETA","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"Accepted · On time"},"5786033":{"t":60,"c":"MEDELLÍN","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Qualitas Colombia","e":"Arrived · Not finished"},"5786081":{"t":90,"c":"MEDELLÍN","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Qualitas Colombia","e":"On Route · Delayed 10+"},"5786083":{"t":150,"c":"CALI","p":"1A ELEGIDOS Y SOLUCIONES S A S","a":"Zurich","e":"On Route · Delayed 10+"},"5786087":{"t":240,"c":"BOGOTÁ, D.C.","p":"GRUPO ARH SAS","a":"Zurich","e":"Accepted · On time"},"5786098":{"t":210,"c":"MARINILLA","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Qualitas Colombia","e":"Accepted · On time"},"5786133":{"t":90,"c":"BOGOTÁ, D.C.","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5786153":{"t":90,"c":"ENVIGADO","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5786154":{"t":150,"c":"BOGOTÁ, D.C.","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5786170":{"t":210,"c":"CHÍA","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Zurich","e":"Accepted · On time"},"5786227":{"t":210,"c":"BOGOTÁ, D.C.","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"Accepted · On time"},"5786231":{"t":120,"c":"BOGOTÁ, D.C.","p":"E.D.A ASISTENCIA SAS -ELISEO","a":"Qualitas Colombia","e":"On Route · On time"},"5786233":{"t":180,"c":"ENVIGADO","p":"AYUDA A TIEMPO ASISTENCIA SAS","a":"Zurich","e":"Accepted · On time"},"5786248":{"t":210,"c":"CALI","p":"1A ELEGIDOS Y SOLUCIONES S A S","a":"Zurich","e":"Accepted · On time"},"5786252":{"t":210,"c":"CALI","p":"MULTIASISTENCIA COLOMBIA S.A.S. - CALI FREDY","a":"Zurich","e":"Accepted · On time"},"5786264":{"t":300,"c":"SOLEDAD","p":"GRUPO ARH SAS","a":"Qualitas Colombia","e":"Accepted · On time"},"5786319":{"t":150,"c":"MEDELLÍN","p":"Flash Asistencia Vial y Mensajeria SAS","a":"Zurich","e":"On Route · Delayed 10+"},"5786347":{"t":270,"c":"CALI","p":"KG ASISTE S.A.S","a":"Zurich","e":"Accepted · On time"},"5786366":{"t":180,"c":"BARRANQUILLA","p":"KG ASISTE S.A.S","a":"Qualitas Colombia","e":"Accepted · On time"},"5786390":{"t":180,"c":"BOGOTÁ, D.C.","p":"PILOTOS INTERNACIONAL","a":"Zurich","e":"Accepted · On time"},"5786427":{"t":210,"c":"BOGOTÁ, D.C.","p":"MYS ASISTENCIAS Y SOPORTES SAS - ce","a":"Zurich","e":"Accepted · On time"},"5786459":{"t":270,"c":"CALI","p":"OPTIMA","a":"Zurich","e":"Accepted · On time"},"5786478":{"t":270,"c":"CHÍA","p":"MULTI ASISTENCIAS S.A.S","a":"Qualitas Colombia","e":"Accepted · On time"},"5786480":{"t":300,"c":"COTA","p":"PILOTOS INTERNACIONAL","a":"Qualitas Colombia","e":"Accepted · On time"},"5786487":{"t":300,"c":"BOGOTÁ, D.C.","p":"MULTI ASISTENCIAS S.A.S","a":"Zurich","e":"Accepted · On time"},"5786506":{"t":240,"c":"BOGOTÁ, D.C.","p":"MULTI ASISTENCIAS S.A.S","a":"Qualitas Colombia","e":"Accepted · On time"},"5786534":{"t":240,"c":"BOGOTÁ, D.C.","p":"ASISTENCIA M&T. CONDUCTOR ELEGIDO MR DRIVE SAS","a":"Zurich","e":"Accepted · On time"},"5786526":{"t":240,"c":"BARRANQUILLA","p":"GRUPO ARH SAS","a":"Zurich","e":"Accepted · On time"},"5786552":{"t":240,"c":"BOGOTÁ, D.C.","p":"PILOTOS INTERNACIONAL","a":"Qualitas Colombia","e":"Accepted · On time"},"5786558":{"t":260,"c":"BOGOTÁ, D.C.","p":"REWORK GROUP","a":"Zurich","e":"Accepted · On time"},"5786570":{"t":270,"c":"BOGOTÁ, D.C.","p":"PILOTOS INTERNACIONAL","a":"Qualitas Colombia","e":"Accepted · On time"}},"imm":[{"s":"5784507","e":"New · Not accepted","f":"No due date","c":"BOGOTÁ, D.C.","p":"AREA DE PROVEEDORES","a":"Qualitas Colombia"},{"s":"5784784","e":"New · Not accepted","f":"No due date","c":"BOGOTÁ, D.C.","p":"AREA DE PROVEEDORES","a":"Qualitas Colombia"},{"s":"5786301","e":"Arrived · Manage Pending","f":"No due date","c":"BOGOTÁ, D.C.","p":"GRUPO ARH SAS","a":"Zurich"}]};
+const MON={1:{n:'TC 1',pct:'40% · sale 2:05',prov:'Flash (salvo 5784847) · Multistrada · Ayuda a Tiempo · Grúas y Soluciones · Área de Proveedores'},2:{n:'TC 2',pct:'40% → 60% desde 2:00',prov:'EDA · KG Asiste · Óptima · Pilotos Internacional · GT7 · Multiasistencia Col.'},3:{n:'TC 3',pct:'20% → 40% desde 2:00',prov:'Multi Asistencias · Grupo ARH · 1A Elegidos · MR Drive · MYS · A&J · Rework Group · Flash 5784847'}};
+const KN=['1h','30m','hora'],KL=['1 hora antes','30 min antes','a la hora'];
+const T0=Date.UTC(2026,11,5,3,30); // 22:30 Bogotá
+const SPAN=360,PX=17,GW=5*PX-4;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=x=>String(x).padStart(2,'0');
+const hm=m=>{const t=Math.round((22*60+30+m)*60)%86400;return p2(Math.floor(t/3600))+':'+p2(Math.floor(t/60)%60)};
+const hms=m=>{const t=Math.round((22*60+30+m)*60)%86400;return hm(m)+':'+p2(t%60)};
+const G=D.groups.map(([m,b,pos],gi)=>({gi,m,b,pos:pos.map(([s,k],j)=>({s,k,j,id:s+'-'+k,at:b+j*1.5}))}));
+let done={};try{done=JSON.parse(localStorage.getItem('ronda-done')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('ronda-done',JSON.stringify(done))}catch(e){}};
+const nowMin=()=>(Date.now()-T0)/60000;
+let sel=0,pick=null;
+const chips=document.getElementById('chips');
+chips.innerHTML=[[0,'Todos'],[1,'TC 1'],[2,'TC 2'],[3,'TC 3']].map(([v,l])=>`<button class="chip" data-v="${v}" type="button">${l}</button>`).join('');
+const fromHash=()=>{const m=/^#m([123])$/.exec(location.hash);sel=m?+m[1]:0};
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;sel=+b.dataset.v;pick=null;try{history.replaceState(null,'',sel?'#m'+sel:location.pathname+location.search)}catch(err){}render();goNow();});
+window.addEventListener('hashchange',()=>{fromHash();pick=null;render();});
+fromHash();
+const mons=()=>sel?[sel]:[1,2,3];
+const gDone=g=>g.pos.every(p=>done[p.id]);
+const gin=document.getElementById('gin'),gs=document.getElementById('gs');
+function nowGroup(m,n){const mine=G.filter(g=>g.m===m);return mine.find(g=>g.b<=n&&n<g.b+5)||mine.find(g=>g.b>=n)||null;}
+function renderGantt(){
+  const ms=mons(),n=nowMin();
+  document.getElementById('names').innerHTML='<div></div>'+ms.map(m=>`<div><b>${MON[m].n}</b><span>${MON[m].pct}</span></div>`).join('');
+  let ax='',gr='';
+  for(let t=0;t<=SPAN;t+=15){const h=t%30===0;ax+=`<span class="${h?'h':''}" style="left:${t*PX}px">${hm(t)}</span>`;gr+=`<div class="grid ${h?'h':''}" style="left:${t*PX}px"></div>`;}
+  const lanes=ms.map(m=>{
+    const off=m===1?`<div class="off" style="left:${215*PX}px;width:${145*PX}px"></div>`:'';
+    const cur=nowGroup(m,n);
+    const bl=G.filter(g=>g.m===m).map(g=>{
+      const c=['grp'];if(gDone(g))c.push('done');else if(g.b+5<=n)c.push('past');
+      if(cur&&cur.gi===g.gi&&g.b<=n)c.push('cur');if(pick===g.gi)c.push('sel');
+      const dots=g.pos.map(p=>`<i class="d${p.k}"></i>`).join('');
+      return `<button type="button" class="${c.join(' ')}" data-g="${g.gi}" style="left:${g.b*PX+2}px;width:${GW}px" title="${MON[m].n} · ${hm(g.b)}–${hm(g.b+5)} · ${g.pos.length} PO">${hm(g.b)} ${dots}</button>`}).join('');
+    return `<div class="lane">${gr}${off}${bl}</div>`}).join('');
+  gin.style.width=SPAN*PX+40+'px';
+  gin.innerHTML=`<div class="axis">${ax}</div>${lanes}<div class="nl" id="nl"></div>`;
+  placeLine();
+}
+function placeLine(){const nl=document.getElementById('nl');if(!nl)return;const n=nowMin();nl.style.display=n<0||n>SPAN?'none':'block';nl.style.left=n*PX+'px';}
+gin.addEventListener('click',e=>{const b=e.target.closest('.grp');if(!b)return;const gi=+b.dataset.g;pick=pick===gi?null:gi;render();document.getElementById('list').scrollIntoView({block:'nearest'});});
+function card(p){const s=D.svc[p.s],d=done[p.id];
+  return `<div class="po ${d?'done':''}"><div class="top"><span class="tag k${p.k}">${KN[p.k]}</span><span class="mono">${hms(p.at)}</span></div>
+  <b>${esc(p.s)}</b><button type="button" class="chk" data-id="${p.id}" aria-label="Marcar ${esc(p.s)} como revisado">${d?'✓':'○'}</button>
+  <div class="meta"><em>${esc(s.p)}</em><br>${esc(s.c)} · servicio <span class="mono">${hm(s.t)}</span> · ${esc(s.a)}<br>Helios 23:50: ${esc(s.e)}</div></div>`}
+function block(g,label){
+  const fill=Array.from({length:Math.max(0,3-g.pos.length)},()=>`<div class="po empty">Turno libre</div>`).join('');
+  return `<div class="blockhd"><h2>${MON[g.m].n} · ${hm(g.b)}–${hm(g.b+5)}</h2><span>${label}${g.pos.length} PO</span></div><div class="cards">${g.pos.map(card).join('')}${fill}</div>`}
+function renderList(){
+  const n=nowMin(),el=document.getElementById('list');
+  if(pick!==null){const g=G[pick];el.innerHTML=block(g,g.b<=n&&n<g.b+5?'Ahora · ':g.b>n?'Próximo · ':'Ya pasó · ');return;}
+  el.innerHTML=mons().map(m=>{
+    const g=nowGroup(m,n);
+    const late=G.filter(x=>x.m===m&&x.b+5<=n&&x.b>=n-20).flatMap(x=>x.pos).filter(p=>!done[p.id]).length;
+    const lateTxt=late?`<span class="late">${late} sin marcar en los últimos 20 min · </span>`:'';
+    if(!g)return `<div class="blockhd"><h2>${MON[m].n}</h2><span>Ronda terminada</span></div>`;
+    const lab=g.b<=n?'Ahora · ':'Siguiente a las '+hm(g.b)+' · ';
+    return block(g,'').replace('<span>',`<span>${lateTxt}${lab}`);
+  }).join('');
+}
+document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('.chk');if(!b)return;const id=b.dataset.id;if(done[id])delete done[id];else done[id]=Date.now();save();render();});
+document.getElementById('imm').innerHTML=D.imm.map(r=>`<tr><td class="mono" data-l="Servicio">${esc(r.s)}</td><td data-l="Estado">${esc(r.e)}</td><td data-l="Fecha">${esc(r.f)}</td><td data-l="Ciudad">${esc(r.c)}</td><td data-l="Proveedor">${esc(r.p)}</td><td data-l="Cuenta">${esc(r.a)}</td></tr>`).join('');
+function goNow(){const n=Math.max(0,Math.min(SPAN,nowMin()));const x=Math.max(0,n*PX-gs.clientWidth*0.3);try{gs.scrollTo({left:x,behavior:'smooth'})}catch(e){gs.scrollLeft=x}}
+document.getElementById('goNow').addEventListener('click',()=>{pick=null;render();goNow();});
+function tickClock(){const d=new Date(Date.now()-5*3600000);document.getElementById('clock').textContent=p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());}
+function render(){chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===sel));renderGantt();renderList();}
+let last=Math.floor(nowMin()/5);
+render();tickClock();goNow();
+const timer=setInterval(()=>{tickClock();placeLine();const b=Math.floor(nowMin()/5);if(b!==last){last=b;render();if(pick===null)goNow();}},5000);
+}
+</script>
+</body>
+</html>
