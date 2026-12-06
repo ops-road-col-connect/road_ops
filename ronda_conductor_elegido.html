@@ -159,6 +159,9 @@ footer{color:var(--mute);font-size:12px;padding:0 max(3vw,16px) 24px}
 .hm th.r button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:6px 4px;min-height:32px;display:flex;align-items:center;gap:6px}
 .hm th.r button i{font-style:normal;color:var(--t3);width:10px;display:inline-block}
 .hm tr.city th.r{color:var(--mute);font-weight:400;padding-left:26px}
+.hm tfoot th,.hm tfoot td{padding-top:6px;border-top:1px solid var(--mute);font:600 13px "JetBrains Mono",monospace;text-align:center;white-space:nowrap}
+.hm tfoot th.r{font-family:Inter,system-ui,sans-serif;text-align:left;padding-left:20px}
+.hm tfoot td.g{color:var(--now);text-align:right;padding-left:8px}
 .hm td.t{padding-left:8px;font:600 13px "JetBrains Mono",monospace;text-align:right;white-space:nowrap}
 .mx td.n,.mx th.n{text-align:right;font-family:"JetBrains Mono",monospace;white-space:nowrap}
 .mx td.z{color:#3a465c}
@@ -276,7 +279,7 @@ function renderRes(){
   const hmMax=Math.max(1,...Object.values(hmD).flatMap(o=>Object.values(o)));
   const rowCells=o=>keys.map(k=>{const v=o[k]||0;return `<td class="c ${v?'':'z'}" style="${cellBg(v,hmMax)}" title="${hm(k)}: ${v}">${v||'·'}</td>`}).join('');
   const depOrder=Object.keys(depT).sort((a,b)=>depT[b]-depT[a]||a.localeCompare(b));
-  document.getElementById('resHm').innerHTML=`<thead><tr><th></th>${keys.map(k=>`<th>${hm(k)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${depOrder.map(dp=>{const op=openDeps.has(dp);const cities=Object.keys(cityT).filter(c=>cityDep[c]===dp).sort((a,b)=>cityT[b]-cityT[a]||a.localeCompare(b));return `<tr><th class="r"><button type="button" data-dep="${esc(dp)}" aria-expanded="${op}"><i>${op?'▾':'▸'}</i>${esc(dp)}</button></th>${rowCells(hmD[dp])}<td class="t">${depT[dp]}</td></tr>`+(op?cities.map(c=>`<tr class="city"><th class="r">${esc(c)}</th>${rowCells(hmC[c])}<td class="t">${cityT[c]}</td></tr>`).join(''):'')}).join('')}</tbody>`;
+  document.getElementById('resHm').innerHTML=`<thead><tr><th></th>${keys.map(k=>`<th>${hm(k)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${depOrder.map(dp=>{const op=openDeps.has(dp);const cities=Object.keys(cityT).filter(c=>cityDep[c]===dp).sort((a,b)=>cityT[b]-cityT[a]||a.localeCompare(b));return `<tr><th class="r"><button type="button" data-dep="${esc(dp)}" aria-expanded="${op}"><i>${op?'▾':'▸'}</i>${esc(dp)}</button></th>${rowCells(hmD[dp])}<td class="t">${depT[dp]}</td></tr>`+(op?cities.map(c=>`<tr class="city"><th class="r">${esc(c)}</th>${rowCells(hmC[c])}<td class="t">${cityT[c]}</td></tr>`).join(''):'')}).join('')}</tbody><tfoot><tr><th class="r">Total</th>${keys.map(k=>`<td>${hrs[k].n||'·'}</td>`).join('')}<td class="g">${list.length}</td></tr></tfoot>`;
   const deps={},provs={},cell={};
   list.forEach(x=>{const d=dep(x.c),p=shortProv(x.p);deps[d]=(deps[d]||0)+1;provs[p]=(provs[p]||0)+1;cell[p+'|'+d]=(cell[p+'|'+d]||0)+1;});
   const dk=Object.keys(deps).sort((a,b)=>deps[b]-deps[a]),pk=Object.keys(provs).sort((a,b)=>provs[b]-provs[a]||a.localeCompare(b));
