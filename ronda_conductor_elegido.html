@@ -40,6 +40,16 @@ h1{font-size:clamp(20px,2.6vw,26px);line-height:1.1;margin:0;letter-spacing:-.02
   <div class="chips" id="chips"></div>
   <div class="clock mono" id="clock">--:--</div>
 </header>
+<style>
+.tabs{display:flex;gap:4px;padding:0 max(3vw,16px);border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px 14px 9px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--now)}
+</style>
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" id="tb-r" aria-selected="true" type="button">Ronda</button>
+  <button class="tab" role="tab" id="tb-s" aria-selected="false" type="button">Resumen de servicios</button>
+</nav>
+<div id="tabRonda">
 
 <style>
 .gwrap{display:grid;grid-template-columns:132px minmax(0,1fr);border-bottom:1px solid var(--line)}
@@ -122,6 +132,42 @@ footer{color:var(--mute);font-size:12px;padding:0 max(3vw,16px) 24px}
   <p>No tienen fecha en Helios, así que no entran en los grupos: gestionarlos aparte.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Servicio</th><th>Estado en Helios</th><th>Fecha</th><th>Ciudad</th><th>Proveedor</th><th>Cuenta</th></tr></thead><tbody id="imm"></tbody></table></div>
 </details>
+</div>
+<style>
+.res{padding:20px max(3vw,16px) 8px}
+.res h2{font-size:20px;margin:0;letter-spacing:-.01em}
+.res .note{color:var(--mute);font-size:13px;margin:4px 0 16px}
+.figs{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 0 18px}
+.figs div{display:flex;flex-direction:column}
+.figs b{font:600 28px "JetBrains Mono",monospace;line-height:1.1}
+.figs span{color:var(--mute);font-size:12px}
+.hrs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(56px,1fr);gap:8px;align-items:end;height:230px;padding-top:24px;border-bottom:1px solid var(--line);overflow-x:auto}
+.hcol{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.hcol .tot{text-align:center;font:600 14px "JetBrains Mono",monospace;margin-bottom:4px}
+.hcol .stk{display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden}
+.hcol .stk i{display:block}
+.hlab{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(56px,1fr);gap:8px;font:12px "JetBrains Mono",monospace;color:var(--mute);text-align:center;padding-top:6px;overflow-x:hidden}
+.c1{background:var(--t3)}.c2{background:var(--t2)}.c3{background:#e7a33e}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mute);margin:10px 0 26px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.mx td.n,.mx th.n{text-align:right;font-family:"JetBrains Mono",monospace;white-space:nowrap}
+.mx td.z{color:#3a465c}
+.mx tfoot td{font-weight:600;border-top:1px solid var(--mute)}
+.mx td:first-child{white-space:nowrap}
+</style>
+<div id="tabRes" hidden>
+  <section class="res">
+    <h2 id="resTitle">Servicios por hora programada</h2>
+    <p class="note" id="resNote"></p>
+    <div class="figs" id="resFigs"></div>
+    <div class="hrs" id="resHrs"></div>
+    <div class="hlab" id="resLab"></div>
+    <div class="leg" id="resLeg"></div>
+    <h2>Servicios por proveedor y departamento</h2>
+    <p class="note">Cantidad de servicios de la ronda según la ciudad del servicio. Respeta el filtro de TC de arriba.</p>
+    <div class="scroll"><table class="mx" id="resMx"></table></div>
+  </section>
+</div>
 <footer>Datos de Helios actualizados el 4 dic a las 23:50: 50 servicios programados desde las 23:30, 149 checks. Los servicios que entren después no aparecen: van al TC dueño de su proveedor. Las marcas de revisado quedan solo en este navegador.</footer>
 
 <script>
@@ -194,7 +240,32 @@ document.getElementById('imm').innerHTML=D.imm.map(r=>`<tr><td class="mono" data
 function goNow(){const n=Math.max(0,Math.min(SPAN,nowMin()));const x=Math.max(0,n*PX-gs.clientWidth*0.3);try{gs.scrollTo({left:x,behavior:'smooth'})}catch(e){gs.scrollLeft=x}}
 document.getElementById('goNow').addEventListener('click',()=>{pick=null;render();goNow();});
 function tickClock(){const d=new Date(Date.now()-5*3600000);document.getElementById('clock').textContent=p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());}
-function render(){chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===sel));renderGantt();renderList();}
+const DEP={'BOGOTÁ, D.C.':'Bogotá D.C.','CAJICÁ':'Cundinamarca','CHÍA':'Cundinamarca','COTA':'Cundinamarca','SOPÓ':'Cundinamarca','EL ROSAL':'Cundinamarca','SUBACHOQUE':'Cundinamarca','LA CALERA':'Cundinamarca','FUNZA':'Cundinamarca','MOSQUERA':'Cundinamarca','MADRID':'Cundinamarca','FACATATIVÁ':'Cundinamarca','SOACHA':'Cundinamarca','ZIPAQUIRÁ':'Cundinamarca','TOCANCIPÁ':'Cundinamarca','TENJO':'Cundinamarca','TABIO':'Cundinamarca','GIRARDOT':'Cundinamarca','FUSAGASUGÁ':'Cundinamarca','MEDELLÍN':'Antioquia','ENVIGADO':'Antioquia','SABANETA':'Antioquia','RIONEGRO':'Antioquia','MARINILLA':'Antioquia','BELLO':'Antioquia','ITAGÜÍ':'Antioquia','LA ESTRELLA':'Antioquia','CALDAS':'Antioquia','COPACABANA':'Antioquia','GUARNE':'Antioquia','LA CEJA':'Antioquia','RETIRO':'Antioquia','CALI':'Valle del Cauca','YUMBO':'Valle del Cauca','PALMIRA':'Valle del Cauca','JAMUNDÍ':'Valle del Cauca','CANDELARIA':'Valle del Cauca','BUENAVENTURA':'Valle del Cauca','TULUÁ':'Valle del Cauca','BUGA':'Valle del Cauca','BARRANQUILLA':'Atlántico','SOLEDAD':'Atlántico','PUERTO COLOMBIA':'Atlántico','MALAMBO':'Atlántico','CIRCASIA':'Quindío','ARMENIA':'Quindío','SANTA MARTA':'Magdalena','SANTANDER DE QUILICHAO':'Cauca','POPAYÁN':'Cauca','BUCARAMANGA':'Santander','FLORIDABLANCA':'Santander','GIRÓN':'Santander','PIEDECUESTA':'Santander','CARTAGENA':'Bolívar','PEREIRA':'Risaralda','DOSQUEBRADAS':'Risaralda','MANIZALES':'Caldas','IBAGUÉ':'Tolima','VILLAVICENCIO':'Meta','CÚCUTA':'Norte de Santander','NEIVA':'Huila','PASTO':'Nariño','TUNJA':'Boyacá','DUITAMA':'Boyacá','SOGAMOSO':'Boyacá','MONTERÍA':'Córdoba','SINCELEJO':'Sucre','VALLEDUPAR':'Cesar','RIOHACHA':'La Guajira','YOPAL':'Casanare'};
+const dep=c=>DEP[String(c||'').toUpperCase()]||String(c||'Sin ciudad');
+const shortProv=p=>String(p||'').split(' - ')[0].trim();
+const tcOf={};G.forEach(g=>g.pos.forEach(p=>{tcOf[p.s]=g.m}));
+let tab='r';
+function renderRes(){
+  const ms=mons();
+  const list=Object.entries(D.svc).map(([s,v])=>({s,...v,m:tcOf[s]})).filter(x=>x.m&&ms.includes(x.m));
+  const hrs={};list.forEach(x=>{const h=Math.floor((x.t+30)/60)*60-30;(hrs[h]=hrs[h]||{1:0,2:0,3:0,n:0});hrs[h][x.m]++;hrs[h].n++;});
+  const keys=Object.keys(hrs).map(Number).sort((a,b)=>a-b);
+  const max=Math.max(1,...keys.map(k=>hrs[k].n));
+  const peak=keys.reduce((a,k)=>hrs[k].n>(hrs[a]?.n||0)?k:a,keys[0]);
+  document.getElementById('resNote').textContent=(sel?MON[sel].n+' · ':'')+'Servicios de la ronda agrupados por la hora en que están programados (00:00 cubre de 00:00 a 00:59).';
+  document.getElementById('resFigs').innerHTML=`<div><b>${list.length}</b><span>servicios en la ronda</span></div>`+(keys.length?`<div><b>${hm(peak)}</b><span>hora pico · ${hrs[peak].n} servicios</span></div>`:'')+`<div><b>${new Set(list.map(x=>shortProv(x.p))).size}</b><span>proveedores</span></div><div><b>${new Set(list.map(x=>dep(x.c))).size}</b><span>departamentos</span></div>`;
+  document.getElementById('resHrs').innerHTML=keys.map(k=>{const r=hrs[k];return `<div class="hcol" title="${hm(k)} · ${r.n} servicios"><div class="tot">${r.n}</div><div class="stk" style="height:${r.n/max*170}px">${ms.map(m=>r[m]?`<i class="c${m}" style="height:${r[m]/r.n*100}%" title="${MON[m].n}: ${r[m]}"></i>`:'').join('')}</div></div>`}).join('');
+  document.getElementById('resLab').innerHTML=keys.map(k=>`<span>${hm(k)}</span>`).join('');
+  document.getElementById('resLeg').innerHTML=ms.map(m=>`<span><i class="c${m}"></i>${MON[m].n}</span>`).join('');
+  const deps={},provs={},cell={};
+  list.forEach(x=>{const d=dep(x.c),p=shortProv(x.p);deps[d]=(deps[d]||0)+1;provs[p]=(provs[p]||0)+1;cell[p+'|'+d]=(cell[p+'|'+d]||0)+1;});
+  const dk=Object.keys(deps).sort((a,b)=>deps[b]-deps[a]),pk=Object.keys(provs).sort((a,b)=>provs[b]-provs[a]||a.localeCompare(b));
+  document.getElementById('resMx').innerHTML=`<thead><tr><th>Proveedor</th>${dk.map(d=>`<th class="n">${esc(d)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${pk.map(p=>`<tr><td>${esc(p)}</td>${dk.map(d=>{const v=cell[p+'|'+d]||0;return `<td class="n ${v?'':'z'}">${v||'·'}</td>`}).join('')}<td class="n"><b>${provs[p]}</b></td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${dk.map(d=>`<td class="n">${deps[d]}</td>`).join('')}<td class="n">${list.length}</td></tr></tfoot>`;
+}
+function setTab(t){tab=t;document.getElementById('tb-r').setAttribute('aria-selected',t==='r');document.getElementById('tb-s').setAttribute('aria-selected',t==='s');document.getElementById('tabRonda').hidden=t!=='r';document.getElementById('tabRes').hidden=t!=='s';if(t==='s')renderRes();else goNow();}
+document.getElementById('tb-r').addEventListener('click',()=>setTab('r'));
+document.getElementById('tb-s').addEventListener('click',()=>setTab('s'));
+function render(){chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===sel));renderGantt();renderList();if(tab==='s')renderRes();}
 let last=Math.floor(nowMin()/5);
 render();tickClock();goNow();
 const timer=setInterval(()=>{tickClock();placeLine();const b=Math.floor(nowMin()/5);if(b!==last){last=b;render();if(pick===null)goNow();}},5000);
