@@ -237,7 +237,7 @@ function card(p){const s=D.svc[p.s],d=done[p.id];
   <a class="pol" href="https://helios-web.connect.pr/service/${encodeURIComponent(p.s)}" target="_blank" rel="noopener" title="Abrir en Helios"><b>${esc(p.s)}</b> <span>↗</span></a><button type="button" class="chk" data-id="${p.id}" aria-label="Marcar ${esc(p.s)} como revisado">${d?'✓':'○'}</button>
   <div class="meta"><em>${esc(s.p)}</em><br>${esc(s.c)} · servicio <span class="mono">${hm(s.t)}</span> · ${esc(s.a)}<br>Helios 21:25: ${esc(s.e)}</div></div>`}
 function block(g,label){
-  const fill=Array.from({length:Math.max(0,3-g.pos.length)},()=>`<div class="po empty">Turno libre</div>`).join('');
+  const fill=Array.from({length:Math.max(0,3-g.pos.length)},()=>`<div class="po empty">Libre</div>`).join('');
   return `<div class="blockhd"><h2>${MON[g.m].n} · ${hm(g.b)}–${hm(g.b+5)}</h2><span>${label}${g.pos.length} PO</span></div><div class="cards">${g.pos.map(card).join('')}${fill}</div>`}
 function renderList(){
   const n=nowMin(),el=document.getElementById('list');
