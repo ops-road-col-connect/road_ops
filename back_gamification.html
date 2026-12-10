@@ -1391,6 +1391,10 @@ function buildDetailHtml(records){
     const proveedor = r.proveedor || '<span class="muted">—</span>';
     const ciudad = r.ciudad || '<span class="muted">—</span>';
     const puntos = r.puntos !== undefined ? r.puntos : calcularPuntosServicio(r);
+    const elegibleApp = esCiudadPrincipal(r.ciudad) && r.uso_app !== null && r.uso_app !== undefined;
+    const appCell = !elegibleApp ? '<span class="muted" title="No aplica: fuera de Bogotá/Cali/Medellín o sin dato">—</span>'
+      : (r.uso_app ? '<span style="color:var(--green,#22c55e);font-weight:700;" title="Conductor aceptó y marcó llegada desde la App">✓</span>'
+                   : '<span style="color:var(--red,#ef4444);font-weight:700;" title="No gestionado por App">✗</span>');
     return `<tr>
       <td>${r.fecha || '—'}</td>
       <td class="det-po"><a href="https://helios-web.connect.pr/service/${r.po_number}" target="_blank" rel="noopener" class="po-link">${r.po_number || '—'}</a></td>
@@ -1402,6 +1406,7 @@ function buildDetailHtml(records){
       ${esMv ? `<td>${coord}</td>` : ''}
       <td class="det-arribo">${arribo}</td>
       ${esMv ? '' : `<td class="det-plan">${plan}</td>`}
+      <td style="text-align:center;">${appCell}</td>
       <td style="color:var(--yellow); font-weight:700;">${puntos}</td>
     </tr>`;
   }).join('');
@@ -1410,7 +1415,7 @@ function buildDetailHtml(records){
       <div class="detail-scroll">
         <table class="detail-table">
           <thead>
-            <tr><th>Fecha</th><th>PO</th><th>Cuenta</th><th>Proveedor</th><th>Tipo servicio</th><th>Ciudad</th><th>Localidad</th>${esMv ? '<th>Coord</th>' : ''}<th>Arribo</th>${esMv ? '' : '<th>Plan gam.</th>'}<th>Puntos</th></tr>
+            <tr><th>Fecha</th><th>PO</th><th>Cuenta</th><th>Proveedor</th><th>Tipo servicio</th><th>Ciudad</th><th>Localidad</th>${esMv ? '<th>Coord</th>' : ''}<th>Arribo</th>${esMv ? '' : '<th>Plan gam.</th>'}<th>App</th><th>Puntos</th></tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
