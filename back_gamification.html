@@ -691,7 +691,7 @@ let ROSTER_POR_MES = {};   // { 'YYYY-MM': [agentes del equipo activo en ese mes
 const TEAMS = {
   back: { titulo: 'Ranking Back', desc: 'Ranking de los agentes de Back',
           records: [], agentes: [], porMes: {},
-          metasGrupales: { metaLocal: 40, planGam: 10, usoApp: 20 }, // metas del equipo (%), AJUSTABLES
+          metasGrupales: { usoApp: 20, planGam: 10, metaLocal: 40 }, metasInactivas: ['metaLocal'], // orden de las tarjetas = orden de las claves; inactivas se muestran atenuadas; // metas del equipo (%), AJUSTABLES
           metaLocal: 60,  metaForanea: null, mostrarArribo: true, mostrarCoord: false, mostrarProgramados: false, mostrarUsoApp: true, mostrarPlanGam: true, filtroCuenta: true,
           mostrarProductividad: true, turnos: [] },
   mv:   { titulo: 'Ranking Mundial Vial', desc: 'Ranking de los agentes de Mundial Vial · solo cuenta Seguros Mundial Vial',
@@ -1288,10 +1288,15 @@ function render(){
       { k:'planGam', nombre:'% Plan gam.', val: global.pct_plan_gam, det: global.tow_elegibles>0 ? `${global.plan_gam}/${global.tow_elegibles}` : '', on: teamCfg.mostrarPlanGam },
       { k:'usoApp', nombre:'% Uso App · BOG·CAL·MED', val: global.pct_uso_app, det: global.app_elegibles>0 ? `${global.app_uso}/${global.app_elegibles}` : '', on: teamCfg.mostrarUsoApp }
     ].filter(d=>d.on && mg[d.k] !== undefined);
+    const orden = Object.keys(mg);
+    defs.sort((a,b)=> orden.indexOf(a.k) - orden.indexOf(b.k));
+    const inactivas = teamCfg.metasInactivas || [];
     document.getElementById('goals').innerHTML = defs.map(d=>{
       const meta = mg[d.k];
+      const inact = inactivas.includes(d.k);
+      const wrap = h => inact ? h.replace('<div class="goal">','<div class="goal" style="opacity:.35;filter:grayscale(1);" title="Meta no evaluada por ahora">').replace(/<span style="color:[^"]*;font-weight:600;">[^<]*<\/span><\/div><\/div>$/,'<span>No evaluada</span></div></div>') : h;
       if(d.val===null || d.val===undefined){
-        return `<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val muted">—</span></div><div class="goal-bar"></div><div class="goal-foot"><span>${d.menor?'Meta ≤':'Meta '}<b style="color:var(--text,#fff);font-size:13px;">${meta}${d.u||'%'}</b></span><span>Sin datos</span></div></div>`;
+        return wrap(`<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val muted">—</span></div><div class="goal-bar"></div><div class="goal-foot"><span>${d.menor?'Meta ≤':'Meta '}<b style="color:var(--text,#fff);font-size:13px;">${meta}${d.u||'%'}</b></span><span>Sin datos</span></div></div>`);
       }
       const u = d.u || '%';
       const ok = d.menor ? d.val <= meta : d.val >= meta;
@@ -1300,7 +1305,7 @@ function render(){
       const w = Math.min(100, Math.round(100*ratio));
       const dif = Math.abs(meta-d.val);
       const estado = ok ? '✓ Meta cumplida' : (d.menor ? `Sobran ${dif} min` : `Faltan ${dif} pts`);
-      return `<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val" style="color:${color};">${d.val}${u==='%'?'%':u}</span></div><div class="goal-bar"><div class="goal-fill" style="width:${w}%; background:${color};"></div></div><div class="goal-foot"><span>${d.menor?'Meta ≤':'Meta '}<b style="color:var(--text,#fff);font-size:13px;">${meta}${u==='%'?'%':u}</b> <span class="muted">${d.det?'('+d.det+')':''}</span></span><span style="color:${color};font-weight:600;">${estado}</span></div></div>`;
+      return wrap(`<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val" style="color:${color};">${d.val}${u==='%'?'%':u}</span></div><div class="goal-bar"><div class="goal-fill" style="width:${w}%; background:${color};"></div></div><div class="goal-foot"><span>${d.menor?'Meta ≤':'Meta '}<b style="color:var(--text,#fff);font-size:13px;">${meta}${u==='%'?'%':u}</b> <span class="muted">${d.det?'('+d.det+')':''}</span></span><span style="color:${color};font-weight:600;">${estado}</span></div></div>`);
     }).join('');
     document.getElementById('goalsCard').style.display = defs.length ? '' : 'none';
   }
