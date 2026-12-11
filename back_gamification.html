@@ -697,7 +697,7 @@ const TEAMS = {
   mv:   { titulo: 'Ranking Mundial Vial', desc: 'Ranking de los agentes de Mundial Vial · solo cuenta Seguros Mundial Vial',
           records: [], agentes: [], porMes: {},
           podio: { coordMax: 35, metaMinPct: 60 }, // requisitos para acceder al podio
-          metasGrupales: { metaLocal: 50, usoApp: 10 }, // metas del equipo (%), AJUSTABLES
+          metasGrupales: { coord: 55, metaLocal: 50, metaForanea: 50 }, // coord en minutos (menor es mejor); el resto en %; // metas del equipo (%), AJUSTABLES
           metaLocal: 90,  metaForanea: 180, mostrarArribo: false, mostrarCoord: true, mostrarProgramados: true, mostrarUsoApp: true, mostrarPlanGam: false, filtroCuenta: false,
           mostrarProductividad: false, turnos: [] }
 };
@@ -1283,19 +1283,24 @@ function render(){
     const mg = teamCfg.metasGrupales || {};
     const defs = [
       { k:'metaLocal', nombre: teamCfg.metaForanea ? `% Meta local (≤${teamCfg.metaLocal} min)` : '% Meta local', val: global.pct_meta_local, det: global.n_local>0 ? `${global.n_meta_cumple}/${global.n_local}` : '' , on:true },
+      { k:'coord', nombre:'Tprom Coord', val: global.n_coord>0 ? Math.round(global.avg_coord) : null, det: global.n_coord>0 ? `${global.n_coord} serv.` : '', on: teamCfg.mostrarCoord, menor:true, u:' min' },
+      { k:'metaForanea', nombre: teamCfg.metaForanea ? `% Meta foránea (<${teamCfg.metaForanea} min)` : '% Meta foránea', val: global.pct_meta_foranea, det: global.n_foraneo>0 ? `${global.n_foraneo_cumple}/${global.n_foraneo}` : '', on: !!teamCfg.metaForanea },
       { k:'planGam', nombre:'% Plan gam.', val: global.pct_plan_gam, det: global.tow_elegibles>0 ? `${global.plan_gam}/${global.tow_elegibles}` : '', on: teamCfg.mostrarPlanGam },
       { k:'usoApp', nombre:'% Uso App · BOG·CAL·MED', val: global.pct_uso_app, det: global.app_elegibles>0 ? `${global.app_uso}/${global.app_elegibles}` : '', on: teamCfg.mostrarUsoApp }
     ].filter(d=>d.on && mg[d.k] !== undefined);
     document.getElementById('goals').innerHTML = defs.map(d=>{
       const meta = mg[d.k];
       if(d.val===null || d.val===undefined){
-        return `<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val muted">—</span></div><div class="goal-bar"></div><div class="goal-foot"><span>Meta ${meta}%</span><span>Sin datos</span></div></div>`;
+        return `<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val muted">—</span></div><div class="goal-bar"></div><div class="goal-foot"><span>${d.menor?'Meta ≤':'Meta '}<b style="color:var(--text,#fff);font-size:13px;">${meta}${d.u||'%'}</b></span><span>Sin datos</span></div></div>`;
       }
-      const ok = d.val >= meta;
-      const color = ok ? 'var(--pg-green)' : (d.val >= meta*0.6 ? 'var(--pg-mustard)' : 'var(--pg-red)');
-      const w = Math.min(100, Math.round(100*d.val/meta));
-      const estado = ok ? '✓ Meta cumplida' : `Faltan ${meta-d.val} pts`;
-      return `<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val" style="color:${color};">${d.val}%</span></div><div class="goal-bar"><div class="goal-fill" style="width:${w}%; background:${color};"></div></div><div class="goal-foot"><span>Meta ${meta}% <span class="muted">${d.det?'('+d.det+')':''}</span></span><span style="color:${color};font-weight:600;">${estado}</span></div></div>`;
+      const u = d.u || '%';
+      const ok = d.menor ? d.val <= meta : d.val >= meta;
+      const ratio = d.menor ? meta/Math.max(d.val,1) : d.val/meta;
+      const color = ok ? 'var(--pg-green)' : (ratio >= 0.6 ? 'var(--pg-mustard)' : 'var(--pg-red)');
+      const w = Math.min(100, Math.round(100*ratio));
+      const dif = Math.abs(meta-d.val);
+      const estado = ok ? '✓ Meta cumplida' : (d.menor ? `Sobran ${dif} min` : `Faltan ${dif} pts`);
+      return `<div class="goal"><div class="goal-top"><span class="goal-name">${d.nombre}</span><span class="goal-val" style="color:${color};">${d.val}${u==='%'?'%':u}</span></div><div class="goal-bar"><div class="goal-fill" style="width:${w}%; background:${color};"></div></div><div class="goal-foot"><span>${d.menor?'Meta ≤':'Meta '}<b style="color:var(--text,#fff);font-size:13px;">${meta}${u==='%'?'%':u}</b> <span class="muted">${d.det?'('+d.det+')':''}</span></span><span style="color:${color};font-weight:600;">${estado}</span></div></div>`;
     }).join('');
     document.getElementById('goalsCard').style.display = defs.length ? '' : 'none';
   }
