@@ -27,6 +27,7 @@ button:focus-visible{outline:2px solid var(--now);outline-offset:2px}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line)}
 h1{font-size:clamp(20px,2.6vw,26px);line-height:1.1;margin:0;letter-spacing:-.02em;font-weight:700}
 .sub{color:var(--mute);font-size:13px;margin-top:3px}
+.upd{color:var(--ink,#e8e8e8);font-weight:600;background:rgba(255,255,255,.08);padding:1px 7px;border-radius:5px}
 .clock{font-size:clamp(30px,4vw,40px);font-weight:600;color:var(--now);line-height:1;margin-left:auto;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500;cursor:pointer;min-height:40px}
@@ -35,7 +36,7 @@ h1{font-size:clamp(20px,2.6vw,26px);line-height:1.1;margin:0;letter-spacing:-.02
 <header>
   <div>
     <h1>Ronda de monitoreo · Conductor Elegido</h1>
-    <div class="sub">7–8 dic · de 19:00 a 07:00 · grupos de 5 min, hasta 3 PO de 90 s · repartido por proveedor</div>
+    <div class="sub"><span class="upd">Actualizado 19:21</span> · 11–12 dic · de 19:00 a 07:00 · grupos de 5 min, hasta 3 PO de 90 s · repartido por proveedor</div>
   </div>
   <div class="chips" id="chips"></div>
   <div class="clock mono" id="clock">--:--</div>
